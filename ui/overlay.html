@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ToneSpeech</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* ── Reset ───────────────────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html {
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: transparent !important;
+    background-color: transparent !important;
+  }
+
+  body {
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: transparent !important;
+    background-color: transparent !important;
+    font-family: 'Inter', -apple-system, 'Segoe UI', system-ui, sans-serif;
+    font-size: 13px;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+    -webkit-user-select: none;
+    /* DO NOT set color:transparent here — it makes all text invisible */
+  }
+
+  /* ── Dark theme tokens — Cluely-style ────────────────────────────── */
+  :root {
+    --bg:          rgba(8, 14, 28, 0.95);
+    --bg-section:  rgba(149, 196, 255, 0.08);
+    --border:      rgba(142, 176, 229, 0.22);
+    --border-strong: rgba(176, 206, 251, 0.34);
+    --text:        #F4F8FF;
+    --text-muted:  rgba(214, 229, 250, 0.62);
+    --text-dim:    rgba(236, 244, 255, 0.9);
+    --accent:      #7BB6FF;
+    --accent-dim:  rgba(123, 182, 255, 0.2);
+    --accent-soft: rgba(123, 182, 255, 0.44);
+    --green:       #9ED3FF;
+    --red:         #E97B8F;
+    --amber:       #C7DAFF;
+    --pill-w:      400px;   /* collapsed pill width */
+    --pill-h:      48px;
+    --win-w:       100vw;
+    --win-h:       100vh;
+    --layout-x:    120px;
+    --layout-y:    80px;
+    --layout-gap:  14px;
+    --side-w:      170px;
+    --main-w:      860px;
+    --card-h:      700px;
+    --main-x:      calc(var(--layout-x) + var(--side-w) + var(--layout-gap));
+  }
+
+  /* ── Main pill panel ─────────────────────────────────────────────── */
+  /*
+   * The pywebview window is 440×420 with transparent=True.
+   * The body/html are transparent so only the .panel is visible.
+   * Collapsed: narrow 360px pill centered horizontally, floating near top.
+   * Expanded:  wider 424px card, still centered.
+   */
+  .panel {
+    position: fixed;
+    /* Center the pill horizontally inside the window */
+    left: calc((var(--win-w) - var(--pill-w)) / 2);
+    top: 10px;
+    width: var(--pill-w);
+    height: var(--pill-h);
+    /* border-radius = half of pill-h → perfect semicircular ends */
+    border-radius: calc(var(--pill-h) / 2);
+    background: var(--bg);
+    /* NOTE: backdrop-filter is DISABLED — it causes a white box behind the
+       pill on Windows WebView2. The dark bg already provides the glass look. */
+    /* backdrop-filter: blur(20px) saturate(160%); */
+    /* -webkit-backdrop-filter: blur(20px) saturate(160%); */
+    border: 1px solid var(--border);
+    box-shadow:
+      0 1px 0 rgba(255,255,255,0.04) inset,
+      0 10px 24px rgba(0,0,0,0.34);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    opacity: 0.86;
+    transition:
+      left        0.22s ease,
+      width       0.22s ease,
+      height      0.22s ease,
+      border-radius 0.22s ease,
+      border-color 0.2s ease,
+      opacity     0.18s ease;
+    will-change: left, width, height, opacity;
+  }
+
+  .panel:hover {
+    opacity: 1;
+  }
+
+  /* Expanded: grows to full card */
+  .panel.expanded {
+    left: 0;
+    top: 0;
+    width: var(--win-w);
+    height: var(--win-h);
+    border-radius: 0;
+    border-color: transparent;
+    background: transparent;
+    opacity: 1;
+    box-shadow: none;
+  }
+
+  .panel.nav-collapsed .side-nav {
+    padding: 12px 8px;
+  }
+
+  .panel.nav-collapsed .side-title,
+  .panel.nav-collapsed .side-label,
+  .panel.nav-collapsed .side-foot-label {
+    display: none;
+  }
+
+  .panel.nav-collapsed .side-head,
+  .panel.nav-collapsed .side-foot,
+  .panel.nav-collapsed .side-item {
+    justify-content: center;
+  }
+
+  .panel.nav-collapsed .side-item {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .panel.expanded .topbar {
+    position: absolute;
+    left: var(--main-x);
+    top: var(--layout-y);
+    width: var(--main-w);
+    border-radius: 16px 16px 0 0;
+    border: 1px solid var(--border-strong);
+    border-bottom: 0;
+    background: var(--bg);
+    z-index: 4;
+  }
+
+  /* ── Topbar — the always-visible pill ───────────────────────────── */
+  .topbar {
+    display: flex;
+    align-items: center;
+    height: var(--pill-h);
+    padding: 0 12px 0 16px;
+    flex-shrink: 0;
+    cursor: default;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  /* Brand icon — waveform bars */
+  .brand-icon {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .brand-icon span {
+    display: block;
+    width: 2.5px;
+    border-radius: 2px;
+    background: var(--accent);
+    opacity: 0.92;
+    animation: wave 1.4s ease-in-out infinite;
+  }
+
+  .brand-icon span:nth-child(1) { height: 6px;  animation-delay: 0s; }
+  .brand-icon span:nth-child(2) { height: 10px; animation-delay: 0.1s; }
+  .brand-icon span:nth-child(3) { height: 14px; animation-delay: 0.2s; }
+  .brand-icon span:nth-child(4) { height: 10px; animation-delay: 0.3s; }
+  .brand-icon span:nth-child(5) { height: 6px;  animation-delay: 0.4s; }
+
+  @keyframes wave {
+    0%, 100% { transform: scaleY(1);    opacity: 0.65; }
+    50%       { transform: scaleY(1.7); opacity: 1; }
+  }
+
+  .brand-icon.idle span { animation-play-state: paused; }
+  .brand-icon.muted span { background: var(--red); animation-play-state: paused; }
+
+  .brand-name {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--text);
+    flex-shrink: 0;
+  }
+
+  /* State chip */
+  .state-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    background: var(--bg-section);
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .state-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--green);
+    flex-shrink: 0;
+    transition: background 0.18s ease;
+  }
+
+  .state-dot.pulse {
+    animation: dotPulse 1.4s ease-in-out infinite;
+  }
+
+  @keyframes dotPulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50%       { transform: scale(1.35); opacity: 0.62; }
+  }
+
+  .state-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--green);
+    white-space: nowrap;
+    transition: color 0.18s ease;
+  }
+
+  /* Emotion badge */
+  .emotion-badge {
+    flex: 1;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .emotion-text {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--accent);
+    text-transform: capitalize;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+  }
+
+  .emotion-text.visible { opacity: 1; }
+
+  /* Topbar action buttons */
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+
+  .btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+    pointer-events: all;
+  }
+
+  .btn:hover {
+    background: var(--bg-section);
+    color: var(--text);
+    border-color: var(--border-strong);
+    transform: translateY(-1px);
+  }
+
+  .btn:active {
+    transform: translateY(0);
+  }
+
+  .btn.active {
+    background: var(--accent-dim);
+    color: var(--accent);
+    border-color: var(--accent-soft);
+  }
+
+  .btn svg { pointer-events: none; }
+
+  /* ── Expand body (hidden until expanded) ────────────────────────── */
+  .body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(-2px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    pointer-events: none;
+  }
+
+  .panel.expanded .body {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: all;
+    transition-delay: 0.05s;
+  }
+
+  .panel.expanded .body > .divider {
+    display: none;
+  }
+
+  .workspace {
+    position: absolute;
+    left: var(--layout-x);
+    top: var(--layout-y);
+    width: calc(var(--side-w) + var(--layout-gap) + var(--main-w));
+    height: var(--card-h);
+    min-height: auto;
+  }
+
+  .side-nav {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: var(--side-w);
+    height: var(--card-h);
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
+    background: var(--bg);
+    padding: 12px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: padding 0.2s ease;
+    flex-shrink: 0;
+    z-index: 3;
+  }
+
+  .side-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .side-toggle {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+  }
+
+  .side-toggle:hover {
+    background: var(--bg-section);
+    color: var(--text);
+    border-color: var(--border-strong);
+    transform: translateY(-1px);
+  }
+
+  .side-toggle:active {
+    transform: translateY(0);
+  }
+
+  .side-toggle svg {
+    transition: transform 0.2s ease;
+  }
+
+  .side-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+
+  .side-items {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .side-item {
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 8px;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+  }
+
+  .side-item:hover {
+    border-color: var(--border);
+    background: var(--bg-section);
+    color: var(--text-dim);
+  }
+
+  .side-item.active {
+    border-color: var(--accent-soft);
+    background: var(--accent-dim);
+    color: var(--accent);
+  }
+
+  .side-icon {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+  }
+
+  .side-label {
+    white-space: nowrap;
+  }
+
+  .side-foot {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 8px;
+    background: var(--bg-section);
+  }
+
+  .side-foot-label {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+
+  .side-foot-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    border: 1px solid rgba(8,10,14,0.85);
+  }
+
+  .content-pane {
+    position: absolute;
+    left: calc(var(--side-w) + var(--layout-gap));
+    top: var(--pill-h);
+    width: var(--main-w);
+    height: calc(var(--card-h) - var(--pill-h));
+    min-width: auto;
+    min-height: auto;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border-strong);
+    border-top: 0;
+    border-radius: 0 0 16px 16px;
+    background: var(--bg);
+    z-index: 2;
+  }
+
+  .content-pane::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .content-pane::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 6px;
+  }
+
+  /* ── Divider ─────────────────────────────────────────────────────── */
+  .divider {
+    height: 1px;
+    background: var(--border);
+    flex-shrink: 0;
+    margin: 0 16px;
+  }
+
+  /* ── Current sentence strip ─────────────────────────────────────── */
+  .sentence-strip {
+    padding: 16px 16px 8px;
+    flex-shrink: 0;
+  }
+
+  .sentence-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .sentence-text {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text);
+    line-height: 1.5;
+    min-height: 24px;
+    word-break: break-word;
+    transition: color 0.18s ease;
+  }
+
+  .sentence-text.speaking {
+    color: var(--amber);
+  }
+
+  /* ── Gloss words (phrase in ASL gloss) ─────────────────────────── */
+  .gloss-row {
+    padding: 0 16px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    flex-shrink: 0;
+    min-height: 32px;
+  }
+
+  .gloss-word {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--bg-section);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+  }
+
+  .gloss-word.current {
+    background: var(--accent-dim);
+    border-color: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  /* ── Live metrics strip ─────────────────────────────────────────── */
+  .metrics-strip {
+    margin: 0 16px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg-section);
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  .metric-cell {
+    padding: 10px 12px;
+  }
+
+  .metric-cell + .metric-cell {
+    border-left: 1px solid var(--border);
+  }
+
+  .metric-label {
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+
+  .metric-value {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--text);
+  }
+
+  .metric-sub {
+    font-size: 10px;
+    margin-top: 4px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ── Two-column: camera + stats ─────────────────────────────────── */
+  .two-col {
+    display: flex;
+    gap: 12px;
+    padding: 0 16px 16px;
+    flex-shrink: 0;
+  }
+
+  /* Camera thumbnail */
+  .cam-wrap {
+    flex-shrink: 0;
+    position: relative;
+    width: 148px;
+    height: 110px;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: rgba(8,10,14,0.72);
+  }
+
+  #camCanvas {
+    width: 148px;
+    height: 110px;
+    display: block;
+  }
+
+  .cam-no-signal {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    color: var(--text-muted);
+    letter-spacing: 0.05em;
+  }
+
+  .cam-indicator {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: none;
+    border: 1px solid rgba(8,10,14,0.85);
+    opacity: 0;
+    transition: opacity 0.18s ease;
+  }
+
+  .cam-indicator.active { opacity: 1; }
+
+  /* Stats panel */
+  .stats {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .stat-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--bg-section);
+    border: 1px solid var(--border);
+  }
+
+  .stat-label {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--text-muted);
+    letter-spacing: 0.03em;
+  }
+
+  .stat-value {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-dim);
+  }
+
+  .stat-value.on  { color: var(--green); }
+  .stat-value.off { color: var(--text-muted); }
+  .stat-value.accent { color: var(--accent); }
+
+  /* ── Collapsible history section ─────────────────────────────────── */
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px 0 16px;
+    height: 32px;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+
+  .section-title {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .section-chevron {
+    width: 12px;
+    height: 12px;
+    color: var(--text-muted);
+    transition: transform 0.2s ease;
+  }
+
+  .section-chevron.open { transform: rotate(180deg); }
+
+  .history-body {
+    overflow: hidden;
+    max-height: 0;
+    transition: max-height 0.2s ease;
+    flex-shrink: 0;
+  }
+
+  .history-body.open {
+    max-height: 90px;
+  }
+
+  .history-list {
+    padding: 0 16px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .history-item {
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.5;
+    padding: 6px 8px;
+    border-radius: 8px;
+    background: var(--bg-section);
+    border-left: 2px solid var(--accent-soft);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ── Error strip ─────────────────────────────────────────────────── */
+  .error-strip {
+    margin: 0 16px 12px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.25);
+    color: #FCA5A5;
+    font-size: 11px;
+    font-weight: 500;
+    display: none;
+    flex-shrink: 0;
+  }
+
+  .error-strip.visible { display: block; }
+
+  /* ── Virtual mic badge (bottom) ─────────────────────────────────── */
+  .mic-badge {
+    margin: auto 16px 12px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: var(--accent-dim);
+    border: 1px solid var(--accent-soft);
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .mic-badge.inactive {
+    background: var(--bg-section);
+    border-color: var(--border);
+    color: var(--text-muted);
+  }
+
+  .mic-badge svg { flex-shrink: 0; }
+
+  /* ── Latency display ─────────────────────────────────────────────── */
+  .latency-text {
+    margin-left: auto;
+    font-size: 9px;
+    font-weight: 500;
+    color: var(--text-muted);
+    letter-spacing: 0.04em;
+  }
+
+  /* ── Drag blocker for interactive elements ───────────────────────── */
+  .no-drag { cursor: default !important; pointer-events: all; }
+
+</style>
+</head>
+<body>
+
+<!-- ── Main pill ──────────────────────────────────────────────────── -->
+<div class="panel" id="panel">
+
+  <!-- Topbar: always visible, drag handle -->
+  <div class="topbar" id="topbar">
+
+    <!-- Waveform brand icon -->
+    <div class="brand-icon" id="brandIcon">
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
+
+    <span class="brand-name">ToneSpeech</span>
+
+    <!-- State chip -->
+    <div class="state-chip no-drag">
+      <div class="state-dot" id="stateDot"></div>
+      <span class="state-label" id="stateLabel">IDLE</span>
+    </div>
+
+    <!-- Emotion badge -->
+    <div class="emotion-badge">
+      <span class="emotion-text" id="emotionText"></span>
+    </div>
+
+    <!-- Action buttons -->
+    <div class="actions no-drag">
+
+      <!-- Expand / collapse toggle -->
+      <button class="btn" id="expandBtn" title="Expand" onclick="toggleExpand()">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <path d="M2 4l4 4 4-4"/>
+        </svg>
+      </button>
+
+      <!-- Mute -->
+      <button class="btn" id="muteBtn" title="Mute" onclick="handleMute()">
+        <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 1.5v10M3.5 3.5C2.5 4 2 5 2 6.5S2.5 9 3.5 9.5M9.5 3.5C10.5 4 11 5 11 6.5S10.5 9 9.5 9.5"/>
+        </svg>
+      </button>
+
+      <!-- Close -->
+      <button class="btn" id="closeBtn" title="Close" onclick="handleClose()">
+        <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <path d="M1 1l9 9M10 1L1 10"/>
+        </svg>
+      </button>
+
+    </div>
+  </div>
+
+  <!-- ── Expanded body ─────────────────────────────────────────────── -->
+  <div class="body" id="body">
+
+    <div class="divider"></div>
+
+    <div class="workspace">
+      <aside class="side-nav" id="sideNav">
+        <div class="side-head">
+          <button class="side-toggle" id="sideToggle" title="Collapse sidebar" onclick="toggleSidebar()" type="button">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8 2.5 4 6l4 3.5"/>
+            </svg>
+          </button>
+          <span class="side-title">Console</span>
+        </div>
+
+        <nav class="side-items">
+          <button class="side-item active" type="button">
+            <svg class="side-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+              <rect x="2" y="2" width="5" height="5" rx="1"/>
+              <rect x="9" y="2" width="5" height="5" rx="1"/>
+              <rect x="2" y="9" width="5" height="5" rx="1"/>
+              <rect x="9" y="9" width="5" height="5" rx="1"/>
+            </svg>
+            <span class="side-label">Overview</span>
+          </button>
+
+          <button class="side-item" type="button">
+            <svg class="side-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 8h3l1.2-2.2L8.4 11l1.2-2.2H14"/>
+            </svg>
+            <span class="side-label">Live</span>
+          </button>
+
+          <button class="side-item" type="button">
+            <svg class="side-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+              <rect x="2" y="3" width="12" height="2.5" rx="1"/>
+              <rect x="2" y="7" width="9" height="2.5" rx="1"/>
+              <rect x="2" y="11" width="6" height="2.5" rx="1"/>
+            </svg>
+            <span class="side-label">Queue</span>
+          </button>
+
+          <button class="side-item" type="button">
+            <svg class="side-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 13.5h12"/>
+              <path d="m3 11 3-3 2 2 5-5"/>
+            </svg>
+            <span class="side-label">Metrics</span>
+          </button>
+        </nav>
+
+        <div class="side-foot">
+          <span class="side-foot-label">Live</span>
+          <span class="side-foot-dot"></span>
+        </div>
+      </aside>
+
+      <div class="content-pane">
+        <!-- Current sentence -->
+        <div class="sentence-strip">
+          <div class="sentence-label">Spoken sentence</div>
+          <div class="sentence-text" id="sentenceText">—</div>
+        </div>
+
+        <!-- ASL gloss words -->
+        <div class="gloss-row" id="glossRow"></div>
+
+        <!-- Real-time metrics -->
+        <div class="metrics-strip" id="metricsStrip">
+          <div class="metric-cell">
+            <div class="metric-label">Phrases</div>
+            <div class="metric-value" id="metricPhrases">0</div>
+            <div class="metric-sub" id="metricPhrasesSub">No completed phrases yet</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-label">Avg Latency</div>
+            <div class="metric-value" id="metricAvgLatency">—</div>
+            <div class="metric-sub" id="metricLatencySub">Waiting for speech</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-label">Hand Visibility</div>
+            <div class="metric-value" id="metricHandRate">0%</div>
+            <div class="metric-sub" id="metricHandSub">Face 0%</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-label">Session Uptime</div>
+            <div class="metric-value" id="metricUptime">00:00</div>
+            <div class="metric-sub" id="metricStateSub">State idle</div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Camera + stats -->
+        <div class="two-col">
+
+          <!-- Camera feed -->
+          <div class="cam-wrap">
+            <canvas id="camCanvas" width="160" height="120"></canvas>
+            <div class="cam-no-signal" id="camNoSignal">NO SIGNAL</div>
+            <div class="cam-indicator" id="camIndicator"></div>
+          </div>
+
+          <!-- Stats -->
+          <div class="stats">
+            <div class="stat-row">
+              <span class="stat-label">Hand</span>
+              <span class="stat-value off" id="statHand">—</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">Face</span>
+              <span class="stat-value off" id="statFace">—</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">Sign now</span>
+              <span class="stat-value accent" id="statSign">—</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">Latency</span>
+              <span class="stat-value" id="statLatency">—</span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Virtual mic badge -->
+        <div class="mic-badge inactive" id="micBadge">
+          <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3.5" y="1" width="4" height="6" rx="2"/>
+            <path d="M1.5 5.5A4 4 0 009.5 5.5M5.5 9.5v1.5"/>
+          </svg>
+          <span id="micLabel">No virtual mic</span>
+        </div>
+
+        <!-- History section -->
+        <div class="section-header no-drag" onclick="toggleHistory()">
+          <span class="section-title">Recent phrases</span>
+          <svg class="section-chevron" id="historyChevron" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M2 4l4 4 4-4"/>
+          </svg>
+        </div>
+
+        <div class="history-body" id="historyBody">
+          <div class="history-list" id="historyList">
+            <div class="history-item" style="color:var(--text-muted); font-style:italic;">No phrases yet</div>
+          </div>
+        </div>
+
+        <!-- Error strip -->
+        <div class="error-strip" id="errorStrip"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* ── State ─────────────────────────────────────────────────────────── */
+let _expanded      = false;
+let _histOpen      = false;
+let _sidebarCollapsed = false;
+let _camActive     = false;
+let _history       = [];
+
+const panel        = document.getElementById('panel');
+const expandBtn    = document.getElementById('expandBtn');
+const muteBtn      = document.getElementById('muteBtn');
+const brandIcon    = document.getElementById('brandIcon');
+const stateDot     = document.getElementById('stateDot');
+const stateLabel   = document.getElementById('stateLabel');
+const emotionText  = document.getElementById('emotionText');
+const sentenceText = document.getElementById('sentenceText');
+const glossRow     = document.getElementById('glossRow');
+const camCanvas    = document.getElementById('camCanvas');
+const camNoSignal  = document.getElementById('camNoSignal');
+const camIndicator = document.getElementById('camIndicator');
+const statHand     = document.getElementById('statHand');
+const statFace     = document.getElementById('statFace');
+const statSign     = document.getElementById('statSign');
+const statLatency  = document.getElementById('statLatency');
+const micBadge     = document.getElementById('micBadge');
+const micLabel     = document.getElementById('micLabel');
+const historyBody  = document.getElementById('historyBody');
+const historyList  = document.getElementById('historyList');
+const histChevron  = document.getElementById('historyChevron');
+const errorStrip   = document.getElementById('errorStrip');
+const sideToggle   = document.getElementById('sideToggle');
+const metricPhrases = document.getElementById('metricPhrases');
+const metricPhrasesSub = document.getElementById('metricPhrasesSub');
+const metricAvgLatency = document.getElementById('metricAvgLatency');
+const metricLatencySub = document.getElementById('metricLatencySub');
+const metricHandRate = document.getElementById('metricHandRate');
+const metricHandSub = document.getElementById('metricHandSub');
+const metricUptime = document.getElementById('metricUptime');
+const metricStateSub = document.getElementById('metricStateSub');
+
+const ctx = camCanvas.getContext('2d');
+
+const _metrics = {
+  startedAt: Date.now(),
+  sampleCount: 0,
+  handSeenCount: 0,
+  faceSeenCount: 0,
+  phraseCount: 0,
+  latencyCount: 0,
+  latencyTotal: 0,
+  lastSentence: '',
+};
+
+function _formatUptime(ms) {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const min = Math.floor(totalSec / 60);
+  const sec = totalSec % 60;
+  const mm = String(min).padStart(2, '0');
+  const ss = String(sec).padStart(2, '0');
+  return `${mm}:${ss}`;
+}
+
+function _updateMetrics(s) {
+  _metrics.sampleCount += 1;
+  if (s.handDetected) _metrics.handSeenCount += 1;
+  if (s.faceDetected) _metrics.faceSeenCount += 1;
+
+  if (s.sentence && s.sentence !== _metrics.lastSentence) {
+    _metrics.phraseCount += 1;
+    _metrics.lastSentence = s.sentence;
+  }
+
+  if (s.latencyMs > 0) {
+    _metrics.latencyCount += 1;
+    _metrics.latencyTotal += s.latencyMs;
+  }
+
+  const handRate = _metrics.sampleCount
+    ? Math.round((_metrics.handSeenCount / _metrics.sampleCount) * 100)
+    : 0;
+  const faceRate = _metrics.sampleCount
+    ? Math.round((_metrics.faceSeenCount / _metrics.sampleCount) * 100)
+    : 0;
+  const avgLatency = _metrics.latencyCount
+    ? Math.round(_metrics.latencyTotal / _metrics.latencyCount)
+    : 0;
+
+  metricPhrases.textContent = String(_metrics.phraseCount);
+  metricPhrasesSub.textContent = s.currentWord ? `Current sign: ${s.currentWord}` : 'No active sign';
+
+  metricAvgLatency.textContent = avgLatency > 0 ? `${avgLatency} ms` : '—';
+  metricLatencySub.textContent = _metrics.latencyCount > 0
+    ? `${_metrics.latencyCount} speech events sampled`
+    : 'Waiting for speech';
+
+  metricHandRate.textContent = `${handRate}%`;
+  metricHandSub.textContent = `Face ${faceRate}%`;
+
+  metricUptime.textContent = _formatUptime(Date.now() - _metrics.startedAt);
+  metricStateSub.textContent = `State ${(s.state || 'IDLE').toLowerCase()}`;
+}
+
+/* ── State color map ───────────────────────────────────────────────── */
+const STATE_CONFIG = {
+  IDLE:       { label: 'IDLE',       dot: '#93A8C6', text: '#93A8C6' },
+  TRACKING:   { label: 'TRACKING',   dot: '#9ED3FF', text: '#9ED3FF' },
+  SIGNING:    { label: 'SIGNING',    dot: '#7BB6FF', text: '#7BB6FF' },
+  PROCESSING: { label: 'PROCESSING', dot: '#C7DAFF', text: '#C7DAFF' },
+  SPEAKING:   { label: 'SPEAKING',   dot: '#7BB6FF', text: '#7BB6FF' },
+  MUTED:      { label: 'MUTED',      dot: '#E97B8F', text: '#E97B8F' },
+  ERROR:      { label: 'ERROR',      dot: '#E97B8F', text: '#E97B8F' },
+};
+
+/* ── Expand / collapse ──────────────────────────────────────────────── */
+function setExpanded(v) {
+  _expanded = v;
+  panel.classList.toggle('expanded', v);
+
+  // Rotate expand button arrow
+  const arrow = expandBtn.querySelector('svg');
+  arrow.style.transform = v ? 'rotate(180deg)' : 'rotate(0deg)';
+  arrow.style.transition = 'transform 0.2s ease';
+  expandBtn.title = v ? 'Collapse' : 'Expand';
+
+  // Close history when collapsing
+  if (!v && _histOpen) {
+    setHistoryOpen(false);
+  }
+
+  // Re-apply native clipping for collapsed pill vs detached expanded cards.
+  if (window.pywebview && window.pywebview.api) {
+    window.pywebview.api.resize_window(v);
+  }
+}
+
+function toggleExpand() {
+  setExpanded(!_expanded);
+}
+
+function toggleSidebar() {
+  _sidebarCollapsed = !_sidebarCollapsed;
+  panel.classList.toggle('nav-collapsed', _sidebarCollapsed);
+
+  if (sideToggle) {
+    const arrow = sideToggle.querySelector('svg');
+    if (arrow) {
+      arrow.style.transform = _sidebarCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+    }
+    sideToggle.title = _sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar';
+  }
+}
+
+/* ── History section ───────────────────────────────────────────────── */
+function setHistoryOpen(v) {
+  _histOpen = v;
+  historyBody.classList.toggle('open', v);
+  histChevron.classList.toggle('open', v);
+}
+
+function toggleHistory() {
+  setHistoryOpen(!_histOpen);
+}
+
+/* ── Push a sentence to history ────────────────────────────────────── */
+function pushHistory(sentence) {
+  if (!sentence) return;
+  _history.unshift(sentence);
+  if (_history.length > 4) _history.pop();
+
+  historyList.innerHTML = '';
+  _history.forEach(s => {
+    const el = document.createElement('div');
+    el.className = 'history-item';
+    el.textContent = s;
+    historyList.appendChild(el);
+  });
+}
+
+/* ── Camera update ──────────────────────────────────────────────────── */
+function updateCamera(dataUrl) {
+  const img = new Image();
+  img.onload = () => {
+    ctx.clearRect(0, 0, 160, 120);
+    ctx.drawImage(img, 0, 0, 160, 120);
+    if (!_camActive) {
+      _camActive = true;
+      camNoSignal.style.display = 'none';
+      camIndicator.classList.add('active');
+    }
+  };
+  img.src = dataUrl;
+}
+
+/* ── State UI helper (called from Python on mute toggle) ────────────── */
+function updateStateUI(stateStr) {
+  const cfg = STATE_CONFIG[stateStr] || STATE_CONFIG['IDLE'];
+  stateDot.style.background = cfg.dot;
+  stateLabel.style.color = cfg.text;
+  stateLabel.textContent = cfg.label;
+
+  // Dot pulse for active states
+  const pulsing = ['TRACKING', 'SIGNING', 'PROCESSING', 'SPEAKING'];
+  stateDot.classList.toggle('pulse', pulsing.includes(stateStr));
+
+  // Brand icon
+  brandIcon.className = 'brand-icon';
+  if (stateStr === 'MUTED') brandIcon.classList.add('muted');
+  else if (stateStr === 'IDLE') brandIcon.classList.add('idle');
+
+  // Mute button style
+  muteBtn.classList.toggle('active', stateStr === 'MUTED');
+}
+
+/* ── Main status update (called from Python flush loop) ────────────── */
+function updateStatus(s) {
+  _updateMetrics(s);
+
+  // State
+  updateStateUI(s.state);
+
+  // Emotion
+  if (s.emotion && s.emotion.label && s.emotion.label !== 'neutral' && s.emotion.intensity > 0.2) {
+    const pct = Math.round(s.emotion.intensity * 100);
+    emotionText.textContent = `${s.emotion.label} ${pct}%`;
+    emotionText.classList.add('visible');
+  } else {
+    emotionText.classList.remove('visible');
+  }
+
+  // Sentence
+  if (s.sentence) {
+    const prev = sentenceText.textContent;
+    if (s.sentence !== prev && prev !== '—') pushHistory(prev);
+    sentenceText.textContent = s.sentence;
+    sentenceText.classList.toggle('speaking', s.state === 'SPEAKING');
+  }
+
+  // Gloss words
+  if (s.phraseWords && s.phraseWords.length) {
+    glossRow.innerHTML = '';
+    s.phraseWords.forEach(w => {
+      const el = document.createElement('span');
+      el.className = 'gloss-word' + (w === s.currentWord ? ' current' : '');
+      el.textContent = w;
+      glossRow.appendChild(el);
+    });
+  } else if (s.currentWord) {
+    glossRow.innerHTML = `<span class="gloss-word current">${s.currentWord}</span>`;
+  }
+
+  // Stats
+  statHand.textContent = s.handDetected ? 'YES' : 'NO';
+  statHand.className = 'stat-value ' + (s.handDetected ? 'on' : 'off');
+
+  statFace.textContent = s.faceDetected ? 'YES' : 'NO';
+  statFace.className = 'stat-value ' + (s.faceDetected ? 'on' : 'off');
+
+  statSign.textContent = s.currentWord || '—';
+
+  if (s.latencyMs > 0) {
+    statLatency.textContent = s.latencyMs + ' ms';
+    statLatency.className = 'stat-value ' + (s.latencyMs < 600 ? 'on' : 'accent');
+  }
+
+  // Virtual mic badge
+  if (s.usingVirtualMic) {
+    micBadge.classList.remove('inactive');
+    micLabel.textContent = 'VB-Cable active';
+  } else {
+    micBadge.classList.add('inactive');
+    micLabel.textContent = 'No virtual mic';
+  }
+
+  // Error strip
+  if (s.errorMessage) {
+    errorStrip.textContent = s.errorMessage;
+    errorStrip.classList.add('visible');
+  } else {
+    errorStrip.classList.remove('visible');
+  }
+}
+
+/* ── Button handlers ───────────────────────────────────────────────── */
+function handleMute() {
+  if (window.pywebview && window.pywebview.api) {
+    window.pywebview.api.mute();
+  }
+}
+
+function handleClose() {
+  if (window.pywebview && window.pywebview.api) {
+    window.pywebview.api.close_window();
+  }
+}
+
+/* Full-screen overlay mode is intentionally fixed-position (no drag). */
+
+/* ── Optional background video ──────────────────────────────────────── */
+function setVideoSrc(src) {
+  // No video in dark theme — intentionally removed for clean glass look
+}
+
+/* ── Init ─────────────────────────────────────────────────────────── */
+updateStateUI('IDLE');
+</script>
+</body>
+</html>

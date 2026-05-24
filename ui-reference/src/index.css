@@ -1,0 +1,58 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+@import 'tailwindcss';
+
+:root {
+  --bg: #0b1118;
+  --surface: #101821;
+  --surface-soft: #141f2b;
+  --border: rgba(148, 163, 184, 0.16);
+  --border-strong: rgba(148, 163, 184, 0.26);
+  --text-primary: #dce5f2;
+  --text-secondary: #94a5bd;
+  --accent: #6f87e6;
+  --accent-soft: rgba(111, 135, 230, 0.20);
+  --accent-ring: rgba(111, 135, 230, 0.22);
+  --success: #34d399;
+  --warning: #fbbf24;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100svh;
+  font-family: 'Inter', 'Segoe UI', 'SF Pro Text', 'Helvetica Neue', sans-serif;
+  color: var(--text-primary);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+#root {
+  min-height: 100svh;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  letter-spacing: -0.01em;
+}
+
+input::placeholder {
+  letter-spacing: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-ring);
+  outline-offset: 2px;
+}
+
+::selection {
+  color: #f8fafc;
+  background: rgba(93, 126, 248, 0.34);
+}

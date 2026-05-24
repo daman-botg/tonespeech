@@ -1,0 +1,41 @@
+# ToneSpeech — Python Dependencies
+# Install with: pip install -r requirements.txt
+
+# ── Core computer vision & tracking ──────────────────────────────────────────
+mediapipe>=0.10.14
+opencv-python>=4.9.0
+protobuf>=4.25.3,<5           # MediaPipe requires protobuf 4.x
+
+# ── ML / ASL recognition ─────────────────────────────────────────────────────
+numpy>=2.0.2,<2.4
+scipy>=1.13.0,<1.15
+scikit-learn>=1.4.0       # RandomForest / MLP classifier for ASL signs
+
+# ── LLM synthesis (Ollama — local, no deps needed beyond stdlib) ─────────────
+# Ollama uses HTTP API via urllib — no Python package required.
+
+# ── TTS — Kokoro-ONNX (primary: lightweight, fast, good quality) ─────────────
+kokoro-onnx>=0.5.0
+# soundfile is optional — ToneSpeech uses its own WAV builder.
+# But kokoro-onnx may list it as a dependency; install if needed:
+#   pip install soundfile
+
+# ── TTS — Orpheus (optional: human-quality, but conflicts with Kokoro) ───────
+# NOT recommended alongside Kokoro — vLLM requires numpy<2.0.
+# Install in a separate venv if needed:
+#   pip install orpheus-speech
+
+# ── TTS — Azure (cloud fallback, optional) ───────────────────────────────────
+# Install separately if needed:
+#   pip install azure-cognitiveservices-speech
+
+# ── Audio routing ────────────────────────────────────────────────────────────
+sounddevice>=0.5.0
+
+# ── Utilities ────────────────────────────────────────────────────────────────
+python-dotenv>=1.0.0
+Pillow>=10.0.0
+
+# ── UI ───────────────────────────────────────────────────────────────────────
+pywebview>=4.4.1
+pystray>=0.19.5

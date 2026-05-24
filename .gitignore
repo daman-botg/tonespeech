@@ -1,0 +1,44 @@
+# Environment & secrets
+.env
+*.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+.venv/
+venv/
+tonespeech_env/
+*.egg-info/
+dist/
+build/
+
+# Pytest
+.pytest_cache/
+pytest-cache-files*/
+
+# Node
+node_modules/
+
+# Models (too large for git — download separately)
+models/kokoro/
+models/checkpoints/
+models/**/*.pt
+models/**/*.pth
+models/**/*.bin
+models/**/*.onnx
+models/**/*.task
+
+# Datasets / generated training artifacts
+data/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
